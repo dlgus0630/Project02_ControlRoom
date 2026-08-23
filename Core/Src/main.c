@@ -18,11 +18,9 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "crc.h"
 #include "dma2d.h"
 #include "ltdc.h"
 #include "spi.h"
-#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 #include "fmc.h"
@@ -104,15 +102,12 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  MX_CRC_Init();
   MX_DMA2D_Init();
   MX_FMC_Init();
   MX_LTDC_Init();
-  MX_SPI5_Init();
   MX_USART1_UART_Init();
   MX_SPI4_Init();
   MX_UART5_Init();
-  MX_TIM10_Init();
   /* USER CODE BEGIN 2 */
   RS485_Init();             /* 엘리베이터 통신(UART5 Modbus 마스터) 시작 */
   ControlRoom_FSM_Init();   /* LCD/터치/RFID/RTC/RGB 초기화 + 첫 화면 그리기 */

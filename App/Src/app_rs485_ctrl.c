@@ -1,5 +1,6 @@
 #include "app_rs485_ctrl.h"
 #include "usart.h"     /* huart5(Modbus 통신용) 핸들 참조. huart1도 같이 선언돼 있다 */
+#include <string.h>    /* memcpy */
 
 /* ======================================================
  * [동작 원리] — Modbus RTU 마스터(관제실) 폴링 방식
@@ -54,6 +55,12 @@ static uint8_t  s_rx_buf[RX_BUF_SIZE];
 static volatile uint8_t  s_rx_len = 0;
 static volatile uint32_t s_last_byte_tick = 0;
 static uint8_t  s_rx_byte;   /* 인터럽트로 1바이트씩 받는 임시 변수 */
+
+/* ── 송신 버퍼 ──
+   HAL_UART_Transmit_IT는 비동기라 함수가 반환된 뒤에도 인터럽트가 계속 이
+   버퍼를 읽어간다. Send_ReadRequest/Send_WriteRequest의 지역 스택 배열은
+   함수가 끝나면 사라지므로, 여기 파일 스코프 정적 버퍼에 복사해서 넘긴다. */
+static uint8_t s_tx_buf[8];
 
 /* ── 상태머신 변수 ── */
 static uint8_t  s_state = ST_IDLE;
@@ -114,7 +121,10 @@ static void Send_Request(uint8_t *frame, uint16_t len)
 
     s_rx_len = 0;   /* 새 응답을 받기 위해 버퍼 초기화 */
 
-    HAL_UART_Transmit(&huart5, frame, len + 2, 100);
+    /* frame은 호출한 쪽의 지역 스택 배열이라 여기서 정적 버퍼로 복사한 뒤
+       그 정적 버퍼를 넘긴다(비동기 전송 중 스택이 재사용되는 것을 방지) */
+    memcpy(s_tx_buf, frame, len + 2);
+    HAL_UART_Transmit_IT(&huart5, s_tx_buf, len + 2);
 }
 
 /* ======================================================

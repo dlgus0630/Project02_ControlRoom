@@ -209,6 +209,7 @@ void Error_Handler(void);
 #define SWCLK_GPIO_Port GPIOA
 #define TP_INT1_Pin GPIO_PIN_15
 #define TP_INT1_GPIO_Port GPIOA
+#define TP_INT1_EXTI_IRQn EXTI15_10_IRQn
 #define R2_Pin GPIO_PIN_10
 #define R2_GPIO_Port GPIOC
 #define RTC_CE_Pin GPIO_PIN_11

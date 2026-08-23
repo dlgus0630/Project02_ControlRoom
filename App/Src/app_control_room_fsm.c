@@ -127,6 +127,11 @@ static char s_prev_line[6][24] = { "", "", "", "", "", "" };
 /* 터치 에지 검출용(직전 프레임에 눌려 있었는지) */
 static uint8_t s_prev_touch = 0;
 
+/* PA15(TP_INT1) EXTI ISR이 세우는 플래그. STMPE811이 터치/FIFO 이벤트가 있을
+   때마다 INT 핀을 당기는데, ISR에서는 무거운 I2C 트랜잭션을 하지 않고 여기
+   플래그만 세워 두고 실제 좌표 읽기는 메인루프에서 한다. */
+static volatile uint8_t s_touch_it_pending = 0;
+
 /* 카드 디바운스용. RC522_CheckCard()는 카드를 대고 있는 동안에도 인식이
    순간순간 끊겼다 붙었다 하기 때문에(주로 <100ms 간격), 단순히 "직전
    프레임과 비교"만 해서는 카드를 떼기도 전에 여러 번 반응해버린다.
@@ -542,6 +547,7 @@ void ControlRoom_FSM_Init(void)
 
     /* 터치스크린 초기화(화면 크기 전달) */
     BSP_TS_Init(s_w, s_h);
+    BSP_TS_ITConfig();    /* STMPE811 인터럽트 출력 활성화(I2C로 설정 레지스터 씀) */
 
     /* 주변장치 초기화 */
     RC522_Init();
@@ -562,6 +568,14 @@ void ControlRoom_FSM_Init(void)
     s_card_last_seen_tick = HAL_GetTick();
 }
 
+/* PA15(TP_INT1) EXTI 콜백 — 이 프로젝트에서 EXTI15_10을 쓰는 장치는 터치스크린이
+   유일해서 여기서 바로 받는다(다른 핀과 공유하지 않음). */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+    if (GPIO_Pin != TP_INT1_Pin) return;
+    s_touch_it_pending = 1;
+}
+
 void ControlRoom_FSM_Update(void)
 {
     TS_StateTypeDef ts;
@@ -573,12 +587,23 @@ void ControlRoom_FSM_Update(void)
     uint8_t  card_rising; /* 카드를 새로 갖다댄 순간에만 1 (계속 대고 있으면 0) */
     uint32_t now = HAL_GetTick();
 
-    /* 터치 상태 읽고 에지(rising) 검출 */
-    BSP_TS_GetState(&ts);
-    touched = (ts.TouchDetected > 0) ? 1 : 0;
-    /* 터치 컨트롤러의 Y축이 LCD 화면 방향과 반대로 뒤집혀 있어서
-       버튼 히트 판정 전에 세로로 뒤집어 보정한다. */
-    if (touched) { px = ts.X; py = (uint16_t)(s_h - ts.Y); }
+    /* 터치 상태 읽고 에지(rising) 검출 — PA15 EXTI 인터럽트가 들어온 프레임에만
+       I2C로 좌표를 읽는다. 인터럽트가 없는 프레임(터치 없음/유지 중)은 직전
+       상태를 그대로 이어간다. */
+    if (s_touch_it_pending)
+    {
+        s_touch_it_pending = 0;
+        BSP_TS_GetState(&ts);
+        touched = (ts.TouchDetected > 0) ? 1 : 0;
+        /* 터치 컨트롤러의 Y축이 LCD 화면 방향과 반대로 뒤집혀 있어서
+           버튼 히트 판정 전에 세로로 뒤집어 보정한다. */
+        if (touched) { px = ts.X; py = (uint16_t)(s_h - ts.Y); }
+        BSP_TS_ITClear();
+    }
+    else
+    {
+        touched = s_prev_touch;
+    }
     rising = (touched && !s_prev_touch) ? 1 : 0;
     s_prev_touch = touched;
 
