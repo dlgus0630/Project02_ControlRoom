@@ -21,6 +21,14 @@
  *    - 응답 타임아웃(100ms) 동안 아무것도 안 오면 실패로 보고 IDLE로 복귀.
  *      연속 실패가 일정 횟수(3회)를 넘으면 link_ok=0 으로 내린다.
  *      (재시도는 다음 주기에 자동으로 다시 요청하므로 별도 로직 없음)
+ * 3) 쓰기 요청이 계속 실패해도(예: 카가 이동 중이라 목표층 변경을 거부) 그건
+ *    "통신이 끊긴 것"이 아니라 "슬레이브가 지금 이 요청을 못 받아준다"는 뜻이므로,
+ *    link_ok 판정(연속 실패 카운트)에는 읽기(0x03) 실패만 반영한다. 쓰기 실패는
+ *    별도의 재시도 카운터(MAX_WRITE_RETRY)로만 다룬다.
+ * 4) 쓰기 예약이 있어도 매번 쓰기만 반복하면 그동안 읽기가 하나도 안 나가
+ *    대시보드가 멈춘 것처럼 보인다. 그래서 쓰기 예약이 있을 때는 "쓰기 한 번
+ *    보내면 다음 폴링은 읽기, 그다음은 다시 쓰기" 식으로 번갈아 보내
+ *    대시보드가 최소 200ms x 2 주기로는 계속 갱신되게 한다.
  * ====================================================== */
 
 /* ── 타이밍 설정값 ── */
@@ -55,6 +63,9 @@ static uint32_t s_req_send_tick = 0;     /* 응답 타임아웃 계산용 전송
 static uint8_t  s_fail_count = 0;        /* 연속 실패 횟수 */
 static uint8_t  s_link_ok = 0;           /* 통신 상태: 1=정상, 0=끊김 */
 static uint8_t  s_write_fail_count = 0;  /* 쓰기 요청이 연속으로 응답을 못 받은 횟수 */
+static uint8_t  s_skip_write_this_round = 0;  /* 1이면 쓰기 예약이 있어도 이번 라운드는
+                                                   읽기를 보낸다 (쓰기/읽기 번갈아 보내서
+                                                   대시보드 갱신이 안 멈추게 하는 용도) */
 
 /* ── 쓰기 요청 큐(아주 단순하게 플래그+값으로만) ── */
 static uint8_t  s_pending_write_target = 0;   /* 1이면 목표층 쓰기 대기 중 */
@@ -263,28 +274,40 @@ void RS485_Update(void)
 
     if (s_state == ST_IDLE)
     {
+        uint8_t has_pending_write;
+
         /* 폴링 주기가 지났을 때만 다음 요청을 보낸다 */
         if (now - s_last_poll_tick < POLL_INTERVAL_MS) return;
 
-        /* 쓰기 예약이 있으면 쓰기를 먼저, 없으면 읽기 */
-        if (s_pending_write_target)
+        has_pending_write = (uint8_t)(s_pending_write_target ||
+                                       s_pending_clear_emergency ||
+                                       s_pending_write_inspect);
+
+        /* 쓰기 예약이 있고, 직전 라운드가 쓰기였다면 이번엔 읽기를 보내
+           대시보드 갱신이 계속되게 한다 (자세한 이유는 파일 상단 4번 참고) */
+        if (has_pending_write && !s_skip_write_this_round)
         {
-            Send_WriteRequest(REG_TARGET_FLOOR, s_pending_target_value);
-            s_last_req = REQ_WRITE_TARGET;
-        }
-        else if (s_pending_clear_emergency)
-        {
-            Send_WriteRequest(REG_EMERGENCY, 0);
-            s_last_req = REQ_WRITE_CLEAR;
-        }
-        else if (s_pending_write_inspect)
-        {
-            Send_WriteRequest(REG_INSPECTION, s_pending_inspect_value);
-            s_last_req = REQ_WRITE_INSPECT;
+            if (s_pending_write_target)
+            {
+                Send_WriteRequest(REG_TARGET_FLOOR, s_pending_target_value);
+                s_last_req = REQ_WRITE_TARGET;
+            }
+            else if (s_pending_clear_emergency)
+            {
+                Send_WriteRequest(REG_EMERGENCY, 0);
+                s_last_req = REQ_WRITE_CLEAR;
+            }
+            else
+            {
+                Send_WriteRequest(REG_INSPECTION, s_pending_inspect_value);
+                s_last_req = REQ_WRITE_INSPECT;
+            }
+            s_skip_write_this_round = 1;
         }
         else
         {
             Send_ReadRequest();   /* 내부에서 s_last_req = REQ_READ 설정 */
+            s_skip_write_this_round = 0;
         }
 
         s_last_poll_tick = now;
@@ -322,13 +345,18 @@ void RS485_Update(void)
     if (now - s_req_send_tick >= RESP_TIMEOUT_MS)
     {
         s_rx_len = 0;
-        if (s_fail_count < 255) s_fail_count++;
-        if (s_fail_count >= MAX_FAIL_COUNT) s_link_ok = 0;
 
-        /* 쓰기 요청이 타임아웃났으면 재시도 횟수 누적 (읽기는 어차피 다음
-           주기에 새로 요청하니 별도 카운트 불필요) */
-        if (s_last_req != REQ_READ)
+        if (s_last_req == REQ_READ)
         {
+            /* 읽기 타임아웃만 link_ok 판정에 반영한다. 쓰기 타임아웃은 슬레이브가
+               지금 이 요청을 의도적으로 거부(예: 이동 중 목표층 변경)했을 수도
+               있어서, 그걸 "통신이 끊겼다"로 착각하면 안 되기 때문 */
+            if (s_fail_count < 255) s_fail_count++;
+            if (s_fail_count >= MAX_FAIL_COUNT) s_link_ok = 0;
+        }
+        else
+        {
+            /* 쓰기 요청이 타임아웃났으면 재시도 횟수만 누적 */
             Give_Up_Stuck_Write();
         }
         s_state = ST_IDLE;

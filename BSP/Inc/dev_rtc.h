@@ -23,7 +23,11 @@ typedef struct {
     uint8_t year;   /* 0..99 (2000년대로 가정) */
 } RTC_Time_t;
 
-void DS1302_Init(void);                    /* 쓰기 보호(WP) 해제 + 발진기 기동(CH 해제) */
+uint8_t DS1302_Init(void);                 /* 쓰기 보호(WP) 해제 + 발진기 기동(CH 해제).
+                                               반환값 1 = 호출 전 CH(Clock Halt) 비트가
+                                               걸려 있던 상태(=시각이 한 번도 설정된 적
+                                               없음, 배터리 없었음)라는 뜻 — 최초 부팅
+                                               판단에 쓴다. 0이면 이미 정상 동작 중이었음 */
 void DS1302_SetTime(const RTC_Time_t *t);  /* 시각 설정 (t가 NULL이면 아무것도 하지 않음) */
 void DS1302_GetTime(RTC_Time_t *t);        /* 현재 시각 읽기 (t가 NULL이면 아무것도 하지 않음) */
 

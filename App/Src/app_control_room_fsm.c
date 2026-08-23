@@ -3,7 +3,6 @@
 #include "dev_rfid.h"           /* RC522 RFID 카드 리더 */
 #include "dev_rtc.h"            /* DS1302 시계 */
 #include "dev_rgb_led.h"        /* 상태 표시 RGB LED */
-#include "dev_fan.h"            /* 온도 기반 팬 PWM 제어 */
 #include "stm32f429i_discovery_lcd.h"   /* LCD 그리기 */
 #include "app_kor_glyphs.h"   /* 한글 비트맵 글리프 데이터 */
 #include "dev_display_kr.h"   /* 한글 글리프 그리기 헬퍼(KOR_DrawGlyph) */
@@ -228,6 +227,40 @@ static void format_1dp(float value, const char *unit, char *out, int outsz)
     int whole = x10 / 10;
     int frac  = x10 % 10;
     snprintf(out, outsz, "%d.%d%s", whole, frac, unit);
+}
+
+/* ======================================================
+ * 최초 부팅(RTC가 한 번도 시각을 받은 적 없는 상태) 시 넣어줄 기본 시각을
+ * 컴파일 시각(__DATE__/__TIME__)으로 채운다. 실제 현재시각을 알 방법이
+ * 없으니(별도 시각설정 화면은 없음) 적어도 "몇 년 전" 같은 터무니없는
+ * 값 대신 빌드 시점에 가까운 그럴듯한 값에서 출발하게 하려는 용도다.
+ * 요일(day)은 화면 어디에도 쓰이지 않는 값이라 임의로 1로 둔다. */
+static void build_default_time(RTC_Time_t *t)
+{
+    static const char mon_names[12][4] =
+        { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    const char *d  = __DATE__;   /* "Mmm dd yyyy" 형식, 예: "Aug 23 2026" */
+    const char *tm = __TIME__;   /* "hh:mm:ss" 형식 */
+    uint8_t mon_idx;
+
+    for (mon_idx = 0; mon_idx < 12; mon_idx++)
+    {
+        if (d[0] == mon_names[mon_idx][0] &&
+            d[1] == mon_names[mon_idx][1] &&
+            d[2] == mon_names[mon_idx][2])
+        {
+            break;
+        }
+    }
+
+    t->month = (uint8_t)(mon_idx + 1);                                    /* 1..12 */
+    t->date  = (uint8_t)(((d[4] == ' ') ? 0 : (uint8_t)(d[4] - '0')) * 10 + (uint8_t)(d[5] - '0'));
+    t->year  = (uint8_t)((uint8_t)(d[9] - '0') * 10 + (uint8_t)(d[10] - '0'));   /* "yyyy"의 뒤 2자리 */
+    t->hour  = (uint8_t)((uint8_t)(tm[0] - '0') * 10 + (uint8_t)(tm[1] - '0'));
+    t->min   = (uint8_t)((uint8_t)(tm[3] - '0') * 10 + (uint8_t)(tm[4] - '0'));
+    t->sec   = (uint8_t)((uint8_t)(tm[6] - '0') * 10 + (uint8_t)(tm[7] - '0'));
+    t->day   = 1;   /* 요일: 화면에 안 쓰이므로 임의값 */
 }
 
 /* 관제실 입장/퇴장 로그를 DS1302 시각과 함께 시리얼로 남긴다.
@@ -512,9 +545,13 @@ void ControlRoom_FSM_Init(void)
 
     /* 주변장치 초기화 */
     RC522_Init();
-    DS1302_Init();
+    if (DS1302_Init())   /* 1이면 최초 부팅(RTC가 시각을 한 번도 받은 적 없음) */
+    {
+        RTC_Time_t default_time;
+        build_default_time(&default_time);
+        DS1302_SetTime(&default_time);
+    }
     RGB_Init();
-    Fan_Init();
 
     /* 첫 화면: 잠금 */
     s_state      = CR_STATE_LOCKED;
@@ -722,7 +759,4 @@ void ControlRoom_FSM_Update(void)
         s_state = CR_STATE_LOCKED;
         break;
     }
-
-    /* 온도 기반 팬 PWM 갱신(논블로킹) */
-    Fan_Update();
 }

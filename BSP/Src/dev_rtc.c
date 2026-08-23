@@ -162,8 +162,11 @@ static uint8_t reg_read(uint8_t addr)
     return data;
 }
 
-void DS1302_Init(void)
+uint8_t DS1302_Init(void)
 {
+    uint8_t sec;
+    uint8_t was_halted;
+
     /* 가장 먼저 세 가닥 신호선을 대기(유휴) 상태로 맞춘다. */
     ce(GPIO_PIN_RESET);
     sclk(GPIO_PIN_RESET);
@@ -174,11 +177,13 @@ void DS1302_Init(void)
 
     /* CH(Clock Halt) 비트를 0으로 만들어 발진기를 돌린다.
        현재 초 값을 먼저 읽어 그대로 보존한 채 bit7만 0으로 바꿔 다시 쓴다.
-       (그냥 0x00을 쓰면 흘러가던 시각이 초기화되므로 반드시 읽고-고쳐-쓴다.) */
-    {
-        uint8_t sec = reg_read(DS1302_SEC_W);
-        reg_write(DS1302_SEC_W, (uint8_t)(sec & ~DS1302_CH_BIT));
-    }
+       (그냥 0x00을 쓰면 흘러가던 시각이 초기화되므로 반드시 읽고-고쳐-쓴다.)
+       이 값을 바꾸기 전에 먼저 CH가 걸려 있었는지 기억해 뒀다가 반환한다. */
+    sec = reg_read(DS1302_SEC_W);
+    was_halted = (uint8_t)((sec & DS1302_CH_BIT) ? 1 : 0);
+    reg_write(DS1302_SEC_W, (uint8_t)(sec & ~DS1302_CH_BIT));
+
+    return was_halted;
 }
 
 void DS1302_SetTime(const RTC_Time_t *t)

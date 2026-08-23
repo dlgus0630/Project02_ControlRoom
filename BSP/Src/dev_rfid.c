@@ -35,6 +35,7 @@
 #define BIT_StartSend   0x80   /* BitFramingReg: 송신 시작                       */
 #define BIT_RxIRq       0x20   /* ComIrqReg: 수신 완료                           */
 #define BIT_IdleIRq     0x10   /* ComIrqReg: 명령 종료                           */
+#define BIT_TimerIRq    0x01   /* ComIrqReg: 내부 타이머 만료 (카드 무응답 타임아웃) */
 #define BIT_TxRFEn      0x03   /* TxControlReg: Tx1RFEn | Tx2RFEn (안테나 켜짐)  */
 #define BIT_FIFOFlush   0x80   /* FIFOLevelReg: 버퍼 비우기 (FlushBuffer)        */
 #define ERR_PROTECT     0x1B   /* ErrorReg: 버퍼/충돌/패리티/프로토콜 오류        */
@@ -125,15 +126,19 @@ static uint8_t RC522_Transceive(const uint8_t *sendData, uint8_t sendLen,
     RC522_WriteReg(CommandReg, PCD_Transceive);
     RC522_SetBitMask(BitFramingReg, BIT_StartSend); /* 전송 시작 */
 
-    /* 인터럽트를 쓰지 않으므로 ComIrqReg 를 직접 읽어 수신 완료(RxIRq) 또는
-       명령 종료(IdleIRq)를 기다림. 무한 대기를 막으려고 횟수로 제한함
-       (시간이 아니라 읽기 횟수 기준이라 SPI 속도에 따라 실제 시간은 달라짐). */
+    /* 인터럽트를 쓰지 않으므로 ComIrqReg 를 직접 읽어 수신 완료(RxIRq),
+       명령 종료(IdleIRq), 또는 내부 타이머 만료(TimerIRq)를 기다림.
+       TimerIRq는 RC522_Init()이 설정해 둔 약 25ms 카드 무응답 타임아웃이다 —
+       이걸 안 보면 카드가 없을 때마다 아래 wait 카운트(2000회)를 전부 소진할
+       때까지 스핀하게 되어(현재 SPI 클럭 기준 수십 ms) 매 메인루프를 붙잡는다.
+       wait 카운트는 TimerIRq 자체가 응답하지 않는 극단적 상황에 대비한
+       이중 안전장치로 그대로 둔다. */
     wait = 2000;
     do
     {
         irq = RC522_ReadReg(ComIrqReg);
         wait--;
-    } while (wait != 0 && (irq & (BIT_RxIRq | BIT_IdleIRq)) == 0);
+    } while (wait != 0 && (irq & (BIT_RxIRq | BIT_IdleIRq | BIT_TimerIRq)) == 0);
 
     RC522_ClearBitMask(BitFramingReg, BIT_StartSend);
 

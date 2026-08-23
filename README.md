@@ -37,7 +37,7 @@
 
 <br>
 
-3층 엘리베이터 카를 원격에서 감시·제어하는 **STM32F429 기반 관제실 HMI 시스템**입니다. **RFID 카드 인증**으로 관리자만 대시보드에 접근할 수 있고, **240×320 터치 LCD**에 현재층·목표층·운행상태·온습도·통신상태·시각을 한글로 실시간 표시합니다. **RS-485(Modbus RTU) 마스터**로서 엘리베이터 카(F411, 슬레이브)를 주기적으로 폴링하며, 터치 버튼으로 목표층 지정·비상 해제·점검 모드 전환을 원격 지시하고, 카에서 읽어온 온도에 따라 **DC 팬을 PWM으로 자동 제어**합니다.
+3층 엘리베이터 카를 원격에서 감시·제어하는 **STM32F429 기반 관제실 HMI 시스템**입니다. **RFID 카드 인증**으로 관리자만 대시보드에 접근할 수 있고, **240×320 터치 LCD**에 현재층·목표층·운행상태·온습도·통신상태·시각을 한글로 실시간 표시합니다. **RS-485(Modbus RTU) 마스터**로서 엘리베이터 카(F411, 슬레이브)를 주기적으로 폴링하며, 터치 버튼으로 목표층 지정·비상 해제·점검 모드 전환을 원격 지시합니다.
 
 > 🔗 이 저장소는 2보드 분산 제어 시스템 중 **관제실(F429, 마스터)** 쪽입니다.
 > 짝이 되는 엘리베이터 카(F411, 슬레이브)는 별도 저장소 **[Project02_Elevator](https://github.com/dlgus0630/Project02_Elevator)** 에 있습니다.
@@ -69,7 +69,7 @@
 
 등록된 RFID 카드를 태그하면 잠금화면이 풀리고 대시보드가 열립니다. 화면 아래 층 버튼(1~3층)을 누르면 RS-485로 엘리베이터에 목표층이 전달되고, 카가 이동하는 모습이 대시보드에 실시간 반영됩니다. 카에 비상정지·오류가 발생하면 자동으로 경고 팝업이 뜨고, 팝업의 해제 버튼으로 원격 잠금 해제가 가능합니다. 대시보드에서 카드를 다시 태그하면 퇴장 로그를 남기고 잠금화면으로 돌아갑니다.
 
-▶ **전체 시연 영상** : 추후 링크 첨부 예정 — 카드 인증/실패, 터치로 층 지정, 비상 팝업·해제, 점검 모드 전환, 온도에 따른 팬 가변 구동
+▶ **전체 시연 영상** : 추후 링크 첨부 예정 — 카드 인증/실패, 터치로 층 지정, 비상 팝업·해제, 점검 모드 전환
 
 <br>
 
@@ -85,7 +85,6 @@
 | **터치 UI** | STMPE811 터치 컨트롤러 폴링, 에지 검출 + Y축 반전 보정, 사각형 히트 판정 |
 | **RFID 인증** | MFRC522(SPI) REQA/Anticollision 직접 구현, BCC 검증, UID 허용목록 대조 |
 | **RTC** | DS1302 GPIO 비트뱅잉 (양방향 1선 데이터, BCD 변환) |
-| **팬 제어** | 온도 구간표 + 히스테리시스 래치 + 정지마찰 극복용 킥스타트, TIM10 PWM |
 | **구조** | 논블로킹 슈퍼루프, 3계층 아키텍처(App/BSP/Core), STM32CubeIDE 빌드 |
 
 <br>
@@ -100,7 +99,6 @@
 |---|---|
 | 07.12 | LCD 표시 복구 (LTDC 픽셀 클럭·폰트 데이터·빌드 등록 3중 문제 해결), I2C3 터치 초기화 충돌 해결, DS1302 배선 진단, RC522 카드 태그 디바운스 |
 | 07.17 | 점검 모드 추가 — 점검 버튼·전용 팝업·RS-485 `REG_INSPECTION` 계약 확립 |
-| 07.20 | 온도 기반 팬 PWM(TIM10/PF6) 추가 — 히스테리시스 래치·킥스타트 포함 |
 | 07.27 | 관제실 독립 저장소로 분리, 빌드 산출물·캐시 추적 해제 |
 | 08.04 ~ 05 | 데드 코드 제거, 주석 정비 및 문서화 |
 | 08.14 | 클럭 트리 정밀 분석 — SYSCLK 저하 원인 규명 및 SDRAM 리프레시 불일치 발견 |
@@ -120,7 +118,6 @@
 - **터치 원격 제어** : 층 버튼(1~3층)으로 목표층 지정, 점검 버튼으로 점검 모드 시작, 팝업의 해제 버튼으로 비상/점검 해제 — 모두 RS-485 쓰기 명령으로 전달
 - **경고 팝업(ALERT)** : 카에 비상정지 또는 오류가 발생하면 대시보드 위에 붉은 팝업을 띄우고, 오류코드별로 원인 문구를 구분 표시
 - **점검 팝업(INSPECT)** : 점검 모드 진입 시 파란 계열 팝업으로 전환 — 비상(빨강)과 색으로 확실히 구분되며, 점검 중 실제 비상이 겹치면 경고가 우선
-- **온도 기반 팬 제어** : 카에서 읽어온 온도에 따라 팬 duty를 0/30/60/100%로 조절, 고온 시 100% 래치, 물리 비상정지(401) 시에는 화재 확산 방지를 위해 팬 강제 정지
 
   **RGB LED — FSM 상태를 색으로 즉시 구분**
 
@@ -136,7 +133,7 @@
 
   **한글 비트맵 글리프 — 폰트 엔진 없이 한글 출력**
 
-  STM32 표준 BSP 폰트(Font8~Font24)는 ASCII만 지원해 한글을 찍을 수 없습니다. 별도의 폰트 엔진을 올리는 대신, **필요한 고정 문구만 미리 비트맵으로 구워 배열에 넣는 방식**을 택했습니다. `Utilities/Fonts_KR/gen_kor_glyphs.py`가 Pillow로 Noto Sans CJK KR을 렌더링해 `app_kor_glyphs.c`의 글리프 배열을 생성하고, 펌웨어는 `KOR_DrawGlyph()`로 그 배열을 화면에 직접 찍습니다. 숫자·시각·UID 같은 ASCII는 기존 BSP 폰트를 그대로 쓰고, 한 줄에 한글과 ASCII를 섞을 때는 `draw_kor_advance()` / `draw_ascii_advance()`로 x좌표를 누적해 가며 이어 그립니다.
+  STM32 표준 BSP 폰트(Font8~Font24)는 ASCII만 지원해 한글을 찍을 수 없습니다. 별도의 폰트 엔진을 올리는 대신, **필요한 고정 문구만 미리 비트맵으로 구워 배열에 넣는 방식**을 택했습니다. `Assets/Fonts_KR/gen_kor_glyphs.py`가 Pillow로 Noto Sans CJK KR을 렌더링해 `app_kor_glyphs.c`의 글리프 배열을 생성하고, 펌웨어는 `KOR_DrawGlyph()`로 그 배열을 화면에 직접 찍습니다. 숫자·시각·UID 같은 ASCII는 기존 BSP 폰트를 그대로 쓰고, 한 줄에 한글과 ASCII를 섞을 때는 `draw_kor_advance()` / `draw_ascii_advance()`로 x좌표를 누적해 가며 이어 그립니다.
 
 <br>
 
@@ -199,7 +196,7 @@
 | 1 | REG_TARGET_FLOOR | R/W | 대시보드 "목표" 표시 + **층 버튼이 여기에 씀** |
 | 2 | REG_PENDING_ACTION | R | 운행상태 — 0 대기 / 1 이동 / 2 열림 / 3 오류 / 4 점검 |
 | 3 | REG_EMERGENCY | R/W | 비상 감지 + **"해제" 버튼이 0을 씀** (오류 전체 잠금 해제) |
-| 4 | REG_TEMPERATURE_X10 | R | 온도 표시 + **팬 duty 계산** |
+| 4 | REG_TEMPERATURE_X10 | R | 온도 표시 |
 | 5 | REG_HUMIDITY_X10 | R | 습도 표시 |
 | 6 | REG_DHT_STATUS | R | 관제실에서는 미사용 (오류코드로 갈음) |
 | 7 | REG_INSPECTION | R/W | 점검 팝업 전환 + **점검/점검해제 버튼이 씀** |
@@ -451,10 +448,6 @@ flowchart LR
         RGB[RGB LED<br/>PB3/4/7 GPIO 직결]
     end
 
-    subgraph 구동부
-        FAN[DC 팬<br/>TIM10 PWM, PF6]
-    end
-
     LOG[디버그 시리얼<br/>USART1, 입퇴장 로그]
     RS_OUT[엘리베이터 카<br/>RS-485 요청 송신]
 
@@ -465,7 +458,6 @@ flowchart LR
 
     MCU --> LCD
     MCU --> RGB
-    MCU -- 온도 기반 duty --> FAN
     MCU --> LOG
     MCU -- 목표층·비상해제·점검모드 --> RS_OUT
 ```
@@ -486,7 +478,7 @@ CubeMX가 생성한 HAL 초기화 코드(`Core/`), ST가 제공하는 보드 지
 │                                                  │
 │   BSP/       부품 드라이버 (부품과 어떻게 대화하나) │
 │              dev_rfid · dev_rtc · dev_rgb_led    │
-│              dev_fan · dev_display_kr            │
+│              dev_display_kr                      │
 │                                                  │
 ├──────────────────────────────────────────────────┤
 │                                                  │
@@ -513,7 +505,6 @@ Project02_ControlRoom/
 │   │   ├── dev_rfid         # MFRC522 RFID (SPI, REQA/Anticollision/BCC 검증)
 │   │   ├── dev_rtc          # DS1302 RTC (GPIO 비트뱅잉, BCD 변환)
 │   │   ├── dev_rgb_led      # RGB 상태 LED (GPIO 직접 제어)
-│   │   ├── dev_fan          # 온도 기반 팬 PWM (히스테리시스 + 킥스타트)
 │   │   └── dev_display_kr   # 한글 글리프 그리기 헬퍼 (KOR_DrawGlyph)
 ├── App/
 │   ├── Inc, Src
@@ -523,8 +514,9 @@ Project02_ControlRoom/
 │   ├── BSP/STM32F429I-Discovery  # ST 제공 LCD/터치/SDRAM 드라이버
 │   └── CMSIS, STM32F4xx_HAL_Driver # 표준 라이브러리
 ├── Utilities/
-│   ├── Fonts                # ST 표준 ASCII 비트맵 폰트 (Font8~Font24)
-│   └── Fonts_KR             # 한글 글리프 — gen_kor_glyphs.py로 생성
+│   └── Fonts                # ST 표준 ASCII 비트맵 폰트 (Font8~Font24)
+├── Assets/
+│   └── Fonts_KR              # 한글 글리프 — gen_kor_glyphs.py로 생성 (CubeMX가 안 건드리는 위치로 이전)
 ├── Project02_ControlRoom.ioc        # CubeMX 설정 파일
 └── STM32F429ZITX_FLASH.ld / _RAM.ld  # 링커 스크립트
 ```
@@ -545,7 +537,6 @@ Project02_ControlRoom/
 | 터치 인터럽트 | PA15 | TP_INT1 — 현재는 폴링 방식이라 미사용 |
 | LCD SPI5 (SCK/MISO/MOSI) | PF7 / PF8 / PF9 | ILI9341 제어 명령 전송 |
 | LCD 칩선택 (CSX) | PC2 | ILI9341 |
-| 팬 PWM | PF6 | TIM10 CH1, Period=999 (CCR 1000 = 100%) |
 | LCD 픽셀 데이터 | LTDC 다수 핀 | RGB565, 240×320 |
 | 외부 SDRAM | FMC 다수 핀 | IS42S16400J-7TL 64Mbit, 프레임버퍼 저장 |
 
@@ -597,9 +588,8 @@ loop (매 반복)
  │   ├─ 터치 상태 읽기 + 에지 검출 (Y축 반전 보정)
  │   ├─ RFID 카드 감지 + 디바운스 (armed 판정)
  │   ├─ 상태 진입 감지 → 진입 프레임에만 화면 전체 그리기
- │   ├─ 상태별 처리 (전이 조건 검사 · 버튼 히트 판정)
- │   ├─ 300ms 주기 대시보드 갱신 (바뀐 줄만)
- │   └─ Fan_Update()             온도 기반 PWM 갱신 (논블로킹)
+ │   └─ 상태별 처리 (전이 조건 검사 · 버튼 히트 판정)
+ │       └─ 300ms 주기 대시보드 갱신 (바뀐 줄만)
  └─ RS485_Update()               Modbus 폴링 상태머신 한 스텝
 ```
 
@@ -616,9 +606,6 @@ loop (매 반복)
 - **터치 Y축 반전 보정** : 터치 컨트롤러의 Y축이 LCD 표시 방향과 반대라, 히트 판정 전에 `py = s_h - ts.Y`로 뒤집습니다. 이걸 빼먹으면 화면 위쪽을 눌렀는데 아래쪽 버튼이 눌립니다.
 - **확인된 부재(confirmed absence) 디바운스** : 카드 태그는 "감지 안 됨"을 한 프레임만 보고 판단하지 않고, 400ms 연속 미감지를 복귀 조건으로 씁니다. 깜빡이는 입력 전반에 쓸 수 있는 패턴입니다.
 - **쓰기 예약 큐** : 터치 입력과 폴링 주기(200ms)를 분리해, 버튼 핸들러는 예약 플래그만 세우고 실제 전송은 상태머신이 담당합니다. 터치 처리 중 UART를 기다리는 일이 없습니다.
-- **팬 히스테리시스 래치** : 31℃ 이상이면 100% 래치를 걸고 28℃ 이하로 내려가야 풉니다. 켜는 기준과 끄는 기준을 다르게 둬(히스테리시스) 경계값 부근에서 duty가 60↔100%로 널뛰는 걸 막습니다.
-- **팬 킥스타트** : 멈춰 있던 DC 팬은 정지마찰 때문에 30% duty로는 돌기 시작하지 못하고 소리만 냅니다. 0%에서 벗어나는 순간 400ms 동안 무조건 100%로 돌려 회전을 띄운 뒤 목표 duty로 내립니다.
-- **팬은 표시용 코드가 아닌 원시 온도로 판단** : `REG_ERROR_CODE`는 여러 상황을 우선순위로 하나만 덮어써 보여주는 표시용 값이라, 실제로 고온이어도 더 높은 우선순위 코드에 가려질 수 있습니다. 팬은 화면과 무관하게 돌아야 하므로 `RS485_GetTemperature()`의 원시 온도로 직접 계산합니다. 단 물리 비상정지(401)만은 **화재 확산 방지**를 위해 온도보다 우선해 팬을 끕니다.
 
 <br>
 
@@ -755,11 +742,11 @@ make -j
 **한글 글리프 재생성 (문구 추가·변경 시)**
 
 ```bash
-cd Utilities/Fonts_KR
+cd Assets/Fonts_KR
 python gen_kor_glyphs.py     # Pillow + Noto Sans CJK KR 필요
 ```
 
-동일한 폰트·크기라면 픽셀 단위로 동일하게 재현되는 결정론적 렌더링입니다. 새 글리프를 추가한 직후에는 **CubeMX를 다시 만지기 전에 반드시 커밋**하세요.
+동일한 폰트·크기라면 픽셀 단위로 동일하게 재현되는 결정론적 렌더링입니다.
 
-> **CubeMX에서 Generate Code 실행 후에는 반드시 `git status`를 확인하세요.**
-> `Utilities/` 폴더 전체, `.cproject`의 `Fonts_KR` 등록, `HAL_I2C_MODULE_ENABLED` define이 삭제될 수 있습니다.
+> **CubeMX에서 Generate Code 실행 후에는 `git status`를 한 번 확인하는 습관을 들이세요.**
+> 예전엔 `Utilities/` 폴더 전체 삭제, `.cproject`의 `Fonts_KR` 등록 유실, `HAL_I2C_MODULE_ENABLED` define 재비활성화가 반복적으로 발생했습니다. 한글 글리프 자산을 `Utilities/`가 아닌 `Assets/Fonts_KR/`로 옮겨 첫 번째 원인(CubeMX가 `Utilities` 폴더 자체를 자기 관리 영역으로 오인하는 것)은 구조적으로 없앴습니다. 두 번째 원인(I2C3가 CubeMX IP 목록에 등록되어 있지 않아 "안 쓰는 모듈"로 오판하는 것)은 CubeMX Connectivity 메뉴에서 I2C3를 활성화해두면 함께 없앨 수 있습니다 — 그 전까지는 Generate 후 `HAL_I2C_MODULE_ENABLED` define과 `Drivers/STM32F4xx_HAL_Driver`의 I2C 드라이버 파일이 사라지지 않았는지 확인하는 게 안전합니다. `Utilities/Fonts/`(ST 표준 폰트)도 여전히 CubeMX가 관리하는 영역이라 Generate 때 초기화될 수 있지만, git으로 추적되는 파일이라 손상되면 `git checkout -- Utilities/Fonts`로 바로 복구됩니다.
