@@ -65,7 +65,7 @@
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/stmpe811"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/Common"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components"/>
-									<listOptionValue builtIn="false" value="../Utilities/Fonts"/>
+									<listOptionValue builtIn="false" value="../Assets/Fonts"/>
 									<listOptionValue builtIn="false" value="../Assets/Fonts_KR"/>
 								</option>
 								<inputType id="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c.266376243" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c"/>
@@ -163,7 +163,7 @@
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/stmpe811"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/Common"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components"/>
-									<listOptionValue builtIn="false" value="../Utilities/Fonts"/>
+									<listOptionValue builtIn="false" value="../Assets/Fonts"/>
 									<listOptionValue builtIn="false" value="../Assets/Fonts_KR"/>
 								</option>
 								<inputType id="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c.129946551" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c"/>
