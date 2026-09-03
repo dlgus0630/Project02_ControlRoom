@@ -33,7 +33,7 @@
 
 <br>
 
-<p align="center">  <img src="docs/hardware.jpg" height="320" alt="관제실 보드 실물"/>  &nbsp;  <img src="docs/dashboard.jpg" height="320" alt="대시보드 화면"/></p><p align="center"><i>관제실 보드 실물 (좌) · 터치 대시보드 화면 (우)</i></p>
+<p align="center">  <img src="docs/control_room.png" height="320" alt="관제실 실물"/>  &nbsp;  <img src="docs/control_room_interior.png" height="320" alt="관제실 내부"/></p><p align="center"><i>관제실 실물 (좌) · 관제실 내부 (우)</i></p>
 
 <br>
 
