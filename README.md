@@ -27,12 +27,6 @@
 <br>
 
 <!-- 사진/시연 영상 추후 첨부 예정 -->
-<p align="center">
-  <img src="docs/portfolio.png" width="100%" alt="포트폴리오 프레젠테이션"/>
-</p>
-
-<br>
-
 <p align="center">  <img src="docs/control_room.png" height="320" alt="관제실 실물"/>  &nbsp;  <img src="docs/control_room_interior.png" height="320" alt="관제실 내부"/></p><p align="center"><i>관제실 실물 (좌) · 관제실 내부 (우)</i></p>
 
 <br>
